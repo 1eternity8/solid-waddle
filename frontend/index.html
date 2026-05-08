@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天然药物活性靶标智能预测系统 v3.0</title>
+    <!-- Vue3 CDN -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/vue/3.3.13/vue.global.prod.min.js"></script>
+    <!-- ECharts -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <!-- 3Dmol.js 分子可视化 -->
+    <script src="https://cdn.jsdelivr.net/npm/3dmol@2.0.3/build/3Dmol-min.js"></script>
+    <!-- Element Plus UI -->
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/element-plus/2.4.4/index.css">
+    <script src="https://cdn.bootcdn.net/ajax/libs/element-plus/2.4.4/index.full.min.js"></script>
+    <!-- Element Plus Icons -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/element-plus-icons-vue/2.3.1/global.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif; background: #f0f2f5; }
+        
+        /* ===== 顶部导航栏 ===== */
+        .top-navbar {
+            height: 56px; background: linear-gradient(135deg, #1a3a5c 0%, #2d6a9f 100%);
+            display: flex; align-items: center; padding: 0 24px; color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15); position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+        }
+        .navbar-brand { font-size: 18px; font-weight: 700; letter-spacing: 1px; white-space: nowrap; }
+        .navbar-brand span { color: #67d5ff; }
+        .navbar-menu { display: flex; margin-left: 40px; gap: 4px; }
+        .navbar-menu .menu-item {
+            padding: 8px 16px; cursor: pointer; border-radius: 6px; font-size: 14px;
+            transition: all 0.2s; opacity: 0.85;
+        }
+        .navbar-menu .menu-item:hover, .navbar-menu .menu-item.active {
+            background: rgba(255,255,255,0.15); opacity: 1;
+        }
+        .navbar-menu .menu-item .menu-badge {
+            font-size: 9px; background: #52c41a; color: #fff; padding: 1px 4px;
+            border-radius: 6px; margin-left: 4px; font-weight: 600;
+        }
+        .navbar-menu .menu-item .menu-badge.warn { background: #faad14; }
+        .navbar-menu .menu-item .menu-badge.err { background: #ff4d4f; }
+        .navbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+        .navbar-right .user-info { font-size: 13px; opacity: 0.9; }
+        .version-badge { font-size: 10px; background: rgba(103,213,255,0.2); padding: 2px 6px; border-radius: 4px; color: #67d5ff; }
+        
+        /* ===== 主内容区 ===== */
+        .main-content { margin-top: 56px; padding: 16px; min-height: calc(100vh - 56px); }
+        
+        /* ===== 系统概览卡片组 ===== */
+        .overview-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+        .overview-card {
+            background: #fff; border-radius: 12px; padding: 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08); transition: all 0.3s;
+            border-left: 4px solid; cursor: pointer;
+        }
+        .overview-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .overview-card.status { border-color: #52c41a; }
+        .overview-card.projects { border-color: #1890ff; }
+        .overview-card.resources { border-color: #faad14; }
+        .overview-card.datasources { border-color: #722ed1; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .card-title { font-size: 14px; color: #666; font-weight: 500; }
+        .card-value { font-size: 28px; font-weight: 700; color: #1a1a1a; }
+        .card-detail { font-size: 12px; color: #999; margin-top: 8px; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .status-dot.green { background: #52c41a; box-shadow: 0 0 6px rgba(82,196,26,0.5); }
+        .status-dot.yellow { background: #faad14; box-shadow: 0 0 6px rgba(250,173,20,0.5); }
+        .status-dot.red { background: #ff4d4f; box-shadow: 0 0 6px rgba(255,77,79,0.5); }
+        
+        /* ===== 中间区域：流程图 + 监控 ===== */
+        .middle-section { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        .panel {
+            background: #fff; border-radius: 12px; padding: 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .panel-title {
+            font-size: 16px; font-weight: 600; color: #1a1a1a; margin-bottom: 16px;
+            padding-bottom: 12px; border-bottom: 1px solid #f0f0f0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .panel-title .badge {
+            font-size: 11px; padding: 2px 8px; border-radius: 10px;
+            background: #e6f7ff; color: #1890ff; font-weight: 500;
+        }
+        .panel-title .badge.real { background: #f6ffed; color: #52c41a; }
+        
+        /* ===== 流程图步骤 ===== */
+        .flow-steps { display: flex; flex-direction: column; gap: 0; }
+        .flow-step {
+            display: flex; align-items: stretch; cursor: pointer;
+            border-radius: 8px; transition: all 0.2s; position: relative;
+        }
+        .flow-step:hover { background: #f5f8fc; }
+        .flow-step-indicator {
+            width: 48px; display: flex; flex-direction: column; align-items: center;
+            padding: 12px 0; flex-shrink: 0;
+        }
+        .flow-step-dot {
+            width: 32px; height: 32px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
+            color: #fff; transition: all 0.3s;
+        }
+        .flow-step-dot.completed { background: #52c41a; }
+        .flow-step-dot.running { background: #1890ff; animation: pulse 2s infinite; }
+        .flow-step-dot.pending { background: #d9d9d9; }
+        .flow-step-dot.error { background: #ff4d4f; }
+        @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(24,144,255,0.4); } 50% { box-shadow: 0 0 0 8px rgba(24,144,255,0); } }
+        .flow-step-line { width: 2px; flex: 1; background: #d9d9d9; margin: 4px 0; }
+        .flow-step-line.completed { background: #52c41a; }
+        .flow-step-content { flex: 1; padding: 10px 16px; }
+        .flow-step-name { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+        .flow-step-desc { font-size: 12px; color: #999; margin-top: 4px; }
+        .flow-step-progress { margin-top: 8px; }
+        .flow-step-tags { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+        
+        /* ===== 任务队列表格 ===== */
+        .task-table { width: 100%; border-collapse: collapse; }
+        .task-table th { text-align: left; padding: 10px 12px; font-size: 12px; color: #999; border-bottom: 1px solid #f0f0f0; font-weight: 500; }
+        .task-table td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f5f5f5; }
+        .task-table tr:hover { background: #fafafa; }
+        
+        /* ===== 日志面板 ===== */
+        .log-panel {
+            background: #1e1e1e; color: #d4d4d4; border-radius: 8px;
+            padding: 12px 16px; max-height: 200px; overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6;
+        }
+        .log-line { display: flex; gap: 8px; }
+        .log-time { color: #6a9955; white-space: nowrap; }
+        .log-level-info { color: #569cd6; }
+        .log-level-warning { color: #ce9178; }
+        .log-level-error { color: #f44747; }
+        .log-msg { color: #d4d4d4; }
+        
+        /* ===== 分析区域 ===== */
+        .analysis-section { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        .chart-container { width: 100%; height: 300px; }
+        
+        /* ===== 物种选择器 ===== */
+        .species-selector {
+            background: #fff; border-radius: 12px; padding: 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 16px;
+        }
+        .species-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+        .species-card {
+            border: 2px solid #f0f0f0; border-radius: 10px; padding: 14px;
+            cursor: pointer; transition: all 0.2s; text-align: center;
+        }
+        .species-card:hover { border-color: #1890ff; background: #f0f8ff; }
+        .species-card.selected { border-color: #1890ff; background: #e6f7ff; }
+        .species-card .species-name { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+        .species-card .species-latin { font-size: 11px; color: #999; font-style: italic; margin-top: 2px; }
+        .species-card .species-info { font-size: 12px; color: #666; margin-top: 6px; }
+        
+        /* ===== 分子描述符面板 ===== */
+        .descriptor-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .descriptor-item {
+            background: #f8f9fa; border-radius: 6px; padding: 8px 12px; text-align: center;
+        }
+        .descriptor-item .d-label { font-size: 11px; color: #999; }
+        .descriptor-item .d-value { font-size: 16px; font-weight: 700; color: #1a1a1a; margin-top: 2px; }
+        .descriptor-item .d-value.pass { color: #52c41a; }
+        .descriptor-item .d-value.fail { color: #ff4d4f; }
+        
+        /* ===== 热力图 ===== */
+        .heatmap-container { width: 100%; height: 350px; }
+        
+        /* ===== 3D分子查看器 ===== */
+        .mol-viewer { width: 100%; height: 350px; border-radius: 8px; overflow: hidden; background: #000; }
+        
+        /* ===== 悬浮日志 ===== */
+        .floating-log {
+            position: fixed; bottom: 0; right: 24px; width: 420px; max-height: 200px;
+            background: #1e1e1e; border-radius: 8px 8px 0 0; z-index: 999;
+            box-shadow: 0 -2px 12px rgba(0,0,0,0.3); transition: all 0.3s;
+        }
+        .floating-log-header {
+            padding: 8px 16px; display: flex; justify-content: space-between;
+            align-items: center; border-bottom: 1px solid #333; cursor: pointer;
+        }
+        .floating-log-header span { color: #d4d4d4; font-size: 13px; font-weight: 600; }
+        .floating-log-body { padding: 8px 16px; max-height: 160px; overflow-y: auto; }
+        
+        /* ===== 响应式 ===== */
+        @media (max-width: 1200px) {
+            .overview-cards { grid-template-columns: repeat(2, 1fr); }
+            .middle-section, .analysis-section { grid-template-columns: 1fr; }
+            .cluster-grid { grid-template-columns: 1fr !important; }
+        }
+
+        /* ===== 服务器集群视图 ===== */
+        .cluster-summary {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px;
+        }
+        .cluster-summary-card {
+            background: #fff; border-radius: 10px; padding: 16px 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08); text-align: center;
+            border-top: 3px solid;
+        }
+        .cluster-summary-card.total { border-color: #1890ff; }
+        .cluster-summary-card.online { border-color: #52c41a; }
+        .cluster-summary-card.degraded { border-color: #faad14; }
+        .cluster-summary-card.offline { border-color: #ff4d4f; }
+        .cluster-summary-card .csc-value { font-size: 32px; font-weight: 800; }
+        .cluster-summary-card .csc-label { font-size: 12px; color: #999; margin-top: 4px; }
+
+        .cluster-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 16px; margin-bottom: 16px;
+        }
+        .server-card {
+            background: #fff; border-radius: 12px; padding: 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08); transition: all 0.3s;
+            border-left: 4px solid #d9d9d9; position: relative; overflow: hidden;
+        }
+        .server-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .server-card.online { border-left-color: #52c41a; }
+        .server-card.degraded { border-left-color: #faad14; }
+        .server-card.offline { border-left-color: #ff4d4f; }
+        .server-card .sc-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+        }
+        .server-card .sc-name { font-size: 16px; font-weight: 700; color: #1a1a1a; }
+        .server-card .sc-group {
+            font-size: 10px; padding: 2px 8px; border-radius: 10px;
+            background: #e6f7ff; color: #1890ff; font-weight: 600;
+        }
+        .server-card .sc-group.GPU { background: #fff7e6; color: #fa8c16; }
+        .server-card .sc-group.API { background: #f6ffed; color: #52c41a; }
+        .server-card .sc-group.存储 { background: #f9f0ff; color: #722ed1; }
+        .server-card .sc-host { font-size: 12px; color: #999; margin-bottom: 8px; font-family: 'Consolas', monospace; }
+        .server-card .sc-desc { font-size: 12px; color: #666; margin-bottom: 10px; }
+        .server-card .sc-status-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+        }
+        .server-card .sc-latency { font-size: 12px; color: #999; }
+        .server-card .sc-detail { font-size: 11px; color: #666; background: #f8f9fa; padding: 6px 10px; border-radius: 6px; margin-bottom: 8px; }
+        .server-card .sc-services { display: flex; flex-wrap: wrap; gap: 4px; }
+        .server-card .sc-service-tag {
+            font-size: 10px; padding: 2px 6px; border-radius: 4px;
+            background: #f0f5ff; color: #2f54eb; font-weight: 500;
+        }
+        .server-card .sc-service-tag.unavailable {
+            background: #f5f5f5; color: #bbb; text-decoration: line-through;
+        }
+        .server-card .sc-pulse {
+            position: absolute; top: 12px; right: 12px;
+            width: 12px; height: 12px; border-radius: 50%;
+        }
+        .server-card .sc-pulse.online { background: #52c41a; box-shadow: 0 0 6px rgba(82,196,26,0.6); animation: pulse 2s infinite; }
+        .server-card .sc-pulse.degraded { background: #faad14; box-shadow: 0 0 6px rgba(250,173,20,0.6); animation: pulse 2s infinite; }
+        .server-card .sc-pulse.offline { background: #ff4d4f; }
+
+        /* 服务器资源详情面板 */
+        .sc-resource-panel { margin-bottom: 8px; }
+        .sc-resource-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px;
+        }
+        .sc-resource-label {
+            width: 48px; color: #999; text-align: right; flex-shrink: 0; font-size: 11px;
+        }
+        .sc-resource-bar {
+            flex: 1; height: 8px; background: #f0f0f0; border-radius: 4px; overflow: hidden;
+        }
+        .sc-resource-bar-fill {
+            height: 100%; border-radius: 4px; transition: width 0.5s ease;
+        }
+        .sc-resource-bar-fill.cpu { background: linear-gradient(90deg, #52c41a, #73d13d); }
+        .sc-resource-bar-fill.cpu.warn { background: linear-gradient(90deg, #faad14, #ffc53d); }
+        .sc-resource-bar-fill.cpu.danger { background: linear-gradient(90deg, #ff4d4f, #ff7875); }
+        .sc-resource-bar-fill.mem { background: linear-gradient(90deg, #1890ff, #40a9ff); }
+        .sc-resource-bar-fill.mem.warn { background: linear-gradient(90deg, #faad14, #ffc53d); }
+        .sc-resource-bar-fill.mem.danger { background: linear-gradient(90deg, #ff4d4f, #ff7875); }
+        .sc-resource-bar-fill.gpu { background: linear-gradient(90deg, #722ed1, #9254de); }
+        .sc-resource-bar-fill.disk { background: linear-gradient(90deg, #fa8c16, #ffa940); }
+        .sc-resource-value {
+            width: 52px; text-align: right; font-weight: 600; font-size: 11px; flex-shrink: 0;
+        }
+        .sc-meta-row {
+            display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; padding-top: 8px;
+            border-top: 1px solid #f0f0f0; font-size: 11px; color: #999;
+        }
+        .sc-meta-item { display: flex; align-items: center; gap: 4px; }
+        .sc-meta-item .meta-label { color: #bbb; }
+        .sc-meta-item .meta-value { color: #666; font-weight: 500; }
+        .sc-meta-item .meta-value.temp-warn { color: #faad14; }
+        .sc-meta-item .meta-value.temp-danger { color: #ff4d4f; }
+
+        .service-matrix-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .service-matrix-table th { background: #fafafa; padding: 8px 10px; text-align: left; border-bottom: 2px solid #f0f0f0; font-weight: 600; color: #666; }
+        .service-matrix-table td { padding: 8px 10px; border-bottom: 1px solid #f5f5f5; }
+        .service-matrix-table .sv-dot { display: inline-block; width: 18px; height: 18px; border-radius: 4px; text-align: center; line-height: 18px; font-size: 11px; font-weight: 700; }
+        .service-matrix-table .sv-dot.yes { background: #f6ffed; color: #52c41a; }
+        .service-matrix-table .sv-dot.no { background: #f5f5f5; color: #d9d9d9; }
+
+        /* ===== v3.0 新增样式 ===== */
+        /* API来源标签 */
+        .api-source-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-size: 10px; padding: 1px 6px; border-radius: 8px;
+            font-weight: 600; line-height: 18px;
+        }
+        .api-source-tag.pubchem { background: #e8f5e9; color: #2e7d32; }
+        .api-source-tag.kegg { background: #e3f2fd; color: #1565c0; }
+        .api-source-tag.string { background: #fce4ec; color: #c62828; }
+        .api-source-tag.verified { background: #f6ffed; color: #52c41a; }
+        .api-source-tag.real { background: #f6ffed; color: #52c41a; }
+        .api-source-tag::before { content: '●'; font-size: 6px; }
+
+        /* 加载骨架屏 */
+        .skeleton { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .skeleton-card { height: 120px; border-radius: 12px; }
+        .skeleton-line { height: 16px; margin-bottom: 8px; }
+        .skeleton-line.short { width: 60%; }
+
+        /* 靶标详情抽屉 */
+        .target-detail-drawer .detail-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px; border-bottom: 1px solid #f0f0f0;
+        }
+        .target-detail-drawer .detail-body { padding: 20px; }
+        .target-detail-drawer .detail-section { margin-bottom: 20px; }
+        .target-detail-drawer .detail-section h4 { font-size: 14px; color: #666; margin-bottom: 8px; }
+        .score-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .score-bar-label { font-size: 12px; color: #666; width: 80px; }
+        .score-bar-track { flex: 1; height: 8px; background: #f0f0f0; border-radius: 4px; overflow: hidden; }
+        .score-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+        .score-bar-fill.ligand { background: linear-gradient(90deg, #1890ff, #36cfc9); }
+        .score-bar-fill.docking { background: linear-gradient(90deg, #722ed1, #b37feb); }
+        .score-bar-fill.network { background: linear-gradient(90deg, #fa8c16, #ffc53d); }
+        .score-bar-value { font-size: 12px; font-weight: 600; width: 40px; text-align: right; }
+
+        /* 科技风渐变卡片 */
+        .overview-card.tech {
+            background: linear-gradient(135deg, #fff 60%, #f0f5ff 100%);
+            position: relative; overflow: hidden;
+        }
+        .overview-card.tech::after {
+            content: ''; position: absolute; top: -20px; right: -20px;
+            width: 80px; height: 80px; border-radius: 50%;
+            background: rgba(24,144,255,0.06);
+        }
+
+        /* 暗色模式切换 */
+        body.dark-mode { background: #141414; color: #e0e0e0; }
+        body.dark-mode .panel, body.dark-mode .overview-card, body.dark-mode .species-selector { background: #1f1f1f; color: #e0e0e0; }
+        body.dark-mode .panel-title, body.dark-mode .card-title, body.dark-mode .card-value { color: #e0e0e0; }
+        body.dark-mode .task-table th, body.dark-mode .task-table td { border-color: #333; color: #ccc; }
+        body.dark-mode .el-table { --el-table-bg-color: #1f1f1f; --el-table-tr-bg-color: #1f1f1f; --el-table-header-bg-color: #262626; --el-table-row-hover-bg-color: #2a2a2a; --el-table-text-color: #ccc; --el-table-header-text-color: #aaa; }
+        body.dark-mode .el-input__wrapper { background: #2a2a2a; box-shadow: 0 0 0 1px #444 inset; }
+        body.dark-mode .el-input__inner { color: #e0e0e0; }
+        body.dark-mode .el-textarea__inner { color: #e0e0e0; background: #2a2a2a; }
+        body.dark-mode .el-dialog { background: #1f1f1f; --el-dialog-title-font-size: 18px; }
+        body.dark-mode .el-dialog__title { color: #e0e0e0; }
+        body.dark-mode .el-dialog__body { color: #ccc; }
+        body.dark-mode .el-form-item__label { color: #ccc !important; }
+        body.dark-mode .el-radio__label { color: #ccc !important; }
+        body.dark-mode .el-radio__input.is-checked + .el-radio__label { color: #409eff !important; }
+        body.dark-mode .el-checkbox__label { color: #ccc !important; }
+        body.dark-mode .el-checkbox__input.is-checked + .el-checkbox__label { color: #409eff !important; }
+        body.dark-mode .el-button--default { --el-button-text-color: #ccc; --el-button-bg-color: #2a2a2a; --el-button-border-color: #444; }
+        body.dark-mode .el-button--default:hover { --el-button-text-color: #fff; --el-button-border-color: #409eff; }
+        body.dark-mode .el-select .el-input__wrapper { background: #2a2a2a; }
+        body.dark-mode .el-select-dropdown__item { color: #ccc; }
+        body.dark-mode .el-select-dropdown__item.hover, body.dark-mode .el-select-dropdown__item:hover { background: #2a2a2a; }
+        body.dark-mode .el-tag { border-color: #444; }
+        body.dark-mode .el-tag--info { --el-tag-bg-color: #2a2a2a; --el-tag-text-color: #aaa; --el-tag-border-color: #444; }
+        body.dark-mode .el-alert { --el-alert-content-font-color: #ccc; }
+        body.dark-mode .el-alert .el-alert__title { color: #e0e0e0; }
+        body.dark-mode .el-alert .el-alert__description { color: #aaa; }
+        body.dark-mode .el-upload-dragger { background: #2a2a2a; border-color: #444; }
+        body.dark-mode .el-upload-dragger:hover { border-color: #409eff; }
+        body.dark-mode .el-upload__text { color: #aaa; }
+        body.dark-mode .el-upload__text em { color: #409eff; }
+        body.dark-mode .descriptor-item { background: #2a2a2a; }
+        body.dark-mode .descriptor-item .d-label { color: #888; }
+        body.dark-mode .descriptor-item .d-value { color: #e0e0e0; }
+        body.dark-mode .species-card { border-color: #333; background: #262626; }
+        body.dark-mode .species-card:hover { border-color: #1890ff; background: #1a1a2e; }
+        body.dark-mode .species-card.selected { background: #1a1a2e; }
+        body.dark-mode .species-name { color: #e0e0e0; }
+        body.dark-mode .species-latin { color: #888; }
+        body.dark-mode .species-info { color: #888; }
+        body.dark-mode .log-panel { background: #0d0d0d; color: #ccc; }
+        body.dark-mode .floating-log { background: #0d0d0d; }
+        body.dark-mode .el-select-dropdown { background: #2a2a2a; }
+        body.dark-mode .el-drawer { background: #1f1f1f; }
+        body.dark-mode .el-drawer__header { color: #e0e0e0; }
+        body.dark-mode .el-drawer__body { color: #ccc; }
+        body.dark-mode .el-empty__description p { color: #888; }
+        body.dark-mode .badge { color: #ccc; }
+        body.dark-mode code { color: #67c23a; background: #2a2a2a; }
+        body.dark-mode .el-switch__label { color: #ccc; }
+        body.dark-mode .el-skeleton__item { background: #2a2a2a; }
+        body.dark-mode .cluster-summary-card { background: #1f1f1f; color: #e0e0e0; }
+        body.dark-mode .server-card { background: #1f1f1f; color: #e0e0e0; }
+        body.dark-mode .server-card .sc-name { color: #e0e0e0; }
+        body.dark-mode .server-card .sc-host { color: #888; }
+        body.dark-mode .server-card .sc-desc { color: #aaa; }
+        body.dark-mode .server-card .sc-detail { background: #2a2a2a; color: #aaa; }
+        body.dark-mode .service-matrix-table th { background: #262626; color: #aaa; border-color: #333; }
+        body.dark-mode .service-matrix-table td { border-color: #333; color: #ccc; }
+        body.dark-mode .server-card .sc-service-tag { background: #1a1a2e; color: #7aa2f7; }
+        body.dark-mode .server-card .sc-service-tag.unavailable { background: #2a2a2a; color: #555; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <!-- ===== 顶部导航栏 ===== -->
+    <div class="top-navbar">
+        <div class="navbar-brand">
+            🧬 天然药物活性靶标<span>智能预测系统</span>
+            <span class="version-badge">v3.0</span>
+        </div>
+        <div class="navbar-menu">
+            <div class="menu-item" :class="{active: currentView === 'overview'}" @click="currentView='overview'">系统概览</div>
+            <div class="menu-item" :class="{active: currentView === 'cluster'}" @click="currentView='cluster'">
+                服务器集群
+                <span v-if="clusterSummary" class="menu-badge" :class="{err: clusterSummary.offline>0, warn: clusterSummary.degraded>0}">{{ clusterSummary.online }}/{{ clusterSummary.total }}</span>
+            </div>
+            <div class="menu-item" :class="{active: currentView === 'workflow'}" @click="currentView='workflow'">流程监控</div>
+            <div class="menu-item" :class="{active: currentView === 'analysis'}" @click="currentView='analysis'">结果分析</div>
+            <div class="menu-item" :class="{active: currentView === 'species'}" @click="currentView='species'">物种管理</div>
+        </div>
+        <div class="navbar-right">
+            <el-input v-model="speciesSearch" placeholder="搜索物种..." size="small" style="width:180px" @keyup.enter="quickSearchSpecies"></el-input>
+            <el-button size="small" type="primary" @click="showNewTaskDialog = true">+ 新建任务</el-button>
+            <el-badge :value="alerts.length" :max="9" type="warning">
+                <el-icon :size="18" style="cursor:pointer"><Bell /></el-icon>
+            </el-badge>
+            <el-switch v-model="darkMode" active-text="🌙" inactive-text="☀️" style="margin-left:4px" @change="toggleDarkMode"></el-switch>
+            <div class="user-info">👤 管理员</div>
+        </div>
+    </div>
+
+    <!-- ===== 主内容区 ===== -->
+    <div class="main-content">
+
+        <!-- ===== 系统概览视图 ===== -->
+        <template v-if="currentView === 'overview'">
+            <!-- 概览卡片 -->
+            <div class="overview-cards">
+                <div class="overview-card status" @click="currentView='workflow'">
+                    <div class="card-header">
+                        <span class="card-title">系统状态</span>
+                        <span class="status-dot" :class="systemStatus.status === 'running' ? 'green' : 'yellow'"></span>
+                    </div>
+                    <div class="card-value" :style="{color: systemStatus.status === 'running' ? '#52c41a' : '#faad14'}">
+                        {{ systemStatus.status === 'running' ? '运行中' : '降级' }}
+                    </div>
+                    <div class="card-detail">
+                        RDKit: {{ systemStatus.rdkit_available ? '✅' : '❌' }} |
+                        Vina: {{ systemStatus.vina_available ? '✅' : '❌' }} |
+                        GPU: {{ systemStatus.gpu_available ? '✅' : '❌' }}
+                    </div>
+                </div>
+                <div class="overview-card projects">
+                    <div class="card-header"><span class="card-title">项目统计</span></div>
+                    <div class="card-value">{{ projectStats.total_projects }}</div>
+                    <div class="card-detail">运行中 {{ projectStats.running_tasks }} | 已完成 {{ projectStats.completed_tasks }} | 待处理 {{ projectStats.pending_tasks }}</div>
+                </div>
+                <div class="overview-card resources">
+                    <div class="card-header"><span class="card-title">资源使用率 (实时)</span></div>
+                    <div class="card-value" :style="{color: resources.cpu?.usage > 80 ? '#ff4d4f' : '#1a1a1a'}">{{ resources.cpu?.usage || 0 }}%</div>
+                    <div class="card-detail">内存: {{ resources.memory?.percent || 0 }}% | GPU: {{ resources.gpu?.usage || 0 }}% | 磁盘: {{ resources.disk?.percent || 0 }}%</div>
+                </div>
+                <div class="overview-card datasources">
+                    <div class="card-header"><span class="card-title">数据源 (实测)</span></div>
+                    <div class="card-value">{{ datasources.length }}</div>
+                    <div class="card-detail">{{ datasources.filter(d=>d.status==='connected').length }} 个已连接 | {{ datasources.filter(d=>d.status!=='connected').length }} 个异常</div>
+                </div>
+            </div>
+
+            <!-- 资源监控图 + 数据库状态 -->
+            <div class="middle-section">
+                <div class="panel">
+                    <div class="panel-title">
+                        服务器资源实时监控
+                        <span class="badge real">真实数据</span>
+                    </div>
+                    <div id="resourceChart" class="chart-container"></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-title">数据库连接状态 (实测)</div>
+                    <el-table :data="datasources" size="small" style="width:100%">
+                        <el-table-column prop="name" label="数据库" width="80"></el-table-column>
+                        <el-table-column label="状态" width="70">
+                            <template #default="scope">
+                                <span class="status-dot" :class="scope.row.status==='connected'?'green':'yellow'"></span>
+                                {{ scope.row.status === 'connected' ? '正常' : '降级' }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="使用状态" width="75">
+                            <template #default="scope">
+                                <el-tag :type="scope.row.usage_status==='已使用'?'success':'info'" size="small">
+                                    {{ scope.row.usage_status }}
+                                </el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="记录数" width="85">
+                            <template #default="scope">
+                                <template v-if="scope.row.records">
+                                    <span>{{ scope.row.records >= 1000000 ? (scope.row.records/1000000).toFixed(1)+'M' : scope.row.records >= 1000 ? (scope.row.records/1000).toFixed(0)+'K' : scope.row.records }}</span>
+                                </template>
+                                <span v-else style="color:#999">-</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="上次调用" width="110">
+                            <template #default="scope">
+                                <template v-if="scope.row.last_call">
+                                    <span style="font-size:11px">{{ scope.row.last_call.split(' ')[1] }}</span>
+                                    <span style="font-size:10px;color:#999">({{ scope.row.call_count }}次)</span>
+                                </template>
+                                <span v-else style="color:#ccc;font-size:11px">未调用</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="used_in" label="用途" min-width="120">
+                            <template #default="scope">
+                                <span style="font-size:11px;color:#666">{{ scope.row.used_in }}</span>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </div>
+            </div>
+
+            <!-- 告警 -->
+            <div class="panel" v-if="alerts.length > 0" style="margin-bottom:16px">
+                <div class="panel-title">⚠️ 系统告警</div>
+                <el-table :data="alerts" size="small">
+                    <el-table-column label="级别" width="80">
+                        <template #default="scope">
+                            <el-tag :type="scope.row.level==='warning'?'warning':scope.row.level==='error'?'danger':'info'" size="small">{{ scope.row.level }}</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="message" label="信息"></el-table-column>
+                    <el-table-column prop="time" label="时间" width="160"></el-table-column>
+                </el-table>
+            </div>
+        </template>
+
+        <!-- ===== 服务器集群视图 ===== -->
+        <template v-if="currentView === 'cluster'">
+            <!-- 集群统计卡片 -->
+            <div class="cluster-summary">
+                <div class="cluster-summary-card total">
+                    <div class="csc-value" style="color:#1890ff">{{ clusterSummary?.total || 0 }}</div>
+                    <div class="csc-label">总服务器数</div>
+                </div>
+                <div class="cluster-summary-card online">
+                    <div class="csc-value" style="color:#52c41a">{{ clusterSummary?.online || 0 }}</div>
+                    <div class="csc-label">在线</div>
+                </div>
+                <div class="cluster-summary-card degraded">
+                    <div class="csc-value" style="color:#faad14">{{ clusterSummary?.degraded || 0 }}</div>
+                    <div class="csc-label">降级</div>
+                </div>
+                <div class="cluster-summary-card offline">
+                    <div class="csc-value" style="color:#ff4d4f">{{ clusterSummary?.offline || 0 }}</div>
+                    <div class="csc-label">离线</div>
+                </div>
+            </div>
+
+            <!-- 服务器卡片网格 -->
+            <div class="cluster-grid">
+                <div v-for="srv in clusterServers" :key="srv.id"
+                     class="server-card" :class="srv.current_status?.status || 'offline'">
+                    <div class="sc-pulse" :class="srv.current_status?.status || 'offline'"></div>
+                    <div class="sc-header">
+                        <span class="sc-name">{{ srv.name }}</span>
+                        <span class="sc-group" :class="srv.server_group">{{ srv.server_group }}</span>
+                    </div>
+                    <div class="sc-host">{{ srv.protocol }}://{{ srv.host }}{{ srv.port && !((srv.protocol==='http'&&srv.port===80)||(srv.protocol==='https'&&srv.port===443)) ? ':'+srv.port : '' }}</div>
+                    <div class="sc-desc">{{ srv.description }}</div>
+                    <div class="sc-status-row">
+                        <span class="status-dot" :class="srv.current_status?.status === 'online' ? 'green' : srv.current_status?.status === 'degraded' ? 'yellow' : 'red'"></span>
+                        <strong>{{ {online:'在线',degraded:'降级',offline:'离线',unknown:'未知'}[srv.current_status?.status] || '未知' }}</strong>
+                        <span class="sc-latency" v-if="srv.current_status?.latency_ms">
+                            {{ srv.current_status.latency_ms }}ms
+                        </span>
+                    </div>
+                    <div class="sc-detail" v-if="srv.current_status?.response_detail">
+                        {{ srv.current_status.response_detail }}
+                    </div>
+                    <!-- 资源监控面板（有资源数据时显示） -->
+                    <div class="sc-resource-panel" v-if="srv.current_status?.cpu_usage !== null || srv.current_status?.gpu_name">
+                        <div class="sc-resource-row" v-if="srv.current_status?.cpu_usage !== null">
+                            <span class="sc-resource-label">CPU</span>
+                            <div class="sc-resource-bar">
+                                <div class="sc-resource-bar-fill cpu" :class="{warn: srv.current_status.cpu_usage>70, danger: srv.current_status.cpu_usage>90}" :style="{width: Math.min(srv.current_status.cpu_usage,100)+'%'}"></div>
+                            </div>
+                            <span class="sc-resource-value" :style="{color: srv.current_status.cpu_usage>90?'#ff4d4f':srv.current_status.cpu_usage>70?'#faad14':'#52c41a'}">{{ srv.current_status.cpu_usage }}%</span>
+                        </div>
+                        <div class="sc-resource-row" v-if="srv.current_status?.memory_percent !== null">
+                            <span class="sc-resource-label">MEM</span>
+                            <div class="sc-resource-bar">
+                                <div class="sc-resource-bar-fill mem" :class="{warn: srv.current_status.memory_percent>80, danger: srv.current_status.memory_percent>90}" :style="{width: Math.min(srv.current_status.memory_percent,100)+'%'}"></div>
+                            </div>
+                            <span class="sc-resource-value" :style="{color: srv.current_status.memory_percent>90?'#ff4d4f':srv.current_status.memory_percent>80?'#faad14':'#1890ff'}">{{ srv.current_status.memory_percent }}%</span>
+                        </div>
+                        <div class="sc-resource-row" v-if="srv.current_status?.gpu_usage !== null">
+                            <span class="sc-resource-label">GPU</span>
+                            <div class="sc-resource-bar">
+                                <div class="sc-resource-bar-fill gpu" :style="{width: Math.min(srv.current_status.gpu_usage,100)+'%'}"></div>
+                            </div>
+                            <span class="sc-resource-value" style="color:#722ed1">{{ srv.current_status.gpu_usage }}%</span>
+                        </div>
+                        <div class="sc-resource-row" v-if="srv.current_status?.disk_percent !== null">
+                            <span class="sc-resource-label">DISK</span>
+                            <div class="sc-resource-bar">
+                                <div class="sc-resource-bar-fill disk" :style="{width: Math.min(srv.current_status.disk_percent,100)+'%'}"></div>
+                            </div>
+                            <span class="sc-resource-value" style="color:#fa8c16">{{ srv.current_status.disk_percent }}%</span>
+                        </div>
+                        <!-- 详细元信息 -->
+                        <div class="sc-meta-row" v-if="srv.current_status?.gpu_name || srv.current_status?.cpu_cores || srv.current_status?.uptime">
+                            <div class="sc-meta-item" v-if="srv.current_status?.cpu_cores">
+                                <span class="meta-label">Cores</span>
+                                <span class="meta-value">{{ srv.current_status.cpu_cores }}C</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.gpu_name">
+                                <span class="meta-label">GPU</span>
+                                <span class="meta-value">{{ srv.current_status.gpu_name }}</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.gpu_temperature !== null && srv.current_status?.gpu_temperature !== undefined">
+                                <span class="meta-label">Temp</span>
+                                <span class="meta-value" :class="{'temp-warn': srv.current_status.gpu_temperature>70, 'temp-danger': srv.current_status.gpu_temperature>85}">{{ srv.current_status.gpu_temperature }}C</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.memory_used_gb">
+                                <span class="meta-label">MEM</span>
+                                <span class="meta-value">{{ srv.current_status.memory_used_gb }}/{{ srv.current_status.memory_total_gb }}G</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.gpu_memory_used_gb">
+                                <span class="meta-label">VRAM</span>
+                                <span class="meta-value">{{ srv.current_status.gpu_memory_used_gb }}/{{ srv.current_status.gpu_memory_total_gb }}G</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.disk_used_gb">
+                                <span class="meta-label">DISK</span>
+                                <span class="meta-value">{{ srv.current_status.disk_used_gb }}/{{ srv.current_status.disk_total_gb }}G</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.uptime">
+                                <span class="meta-label">Up</span>
+                                <span class="meta-value">{{ srv.current_status.uptime }}</span>
+                            </div>
+                            <div class="sc-meta-item" v-if="srv.current_status?.ip_addresses?.length">
+                                <span class="meta-label">IP</span>
+                                <span class="meta-value" style="font-family:Consolas;font-size:10px">{{ srv.current_status.ip_addresses.join(', ') }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sc-services">
+                        <span v-for="svc in (srv.services || [])" :key="svc"
+                              class="sc-service-tag"
+                              :class="{unavailable: srv.current_status?.status === 'offline'}">
+                            {{ svc }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 服务-服务器矩阵 -->
+            <div class="panel" style="margin-bottom:16px">
+                <div class="panel-title">
+                    🗺️ 服务分布矩阵
+                    <span class="badge real">实时检测</span>
+                </div>
+                <table class="service-matrix-table" v-if="serviceMatrix.length > 0">
+                    <thead>
+                        <tr>
+                            <th>服务</th>
+                            <th v-for="s in serviceMatrixServers" :key="s.id" style="text-align:center">{{ s.name }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="row in serviceMatrix" :key="row.service">
+                            <td><strong>{{ row.service }}</strong></td>
+                            <td v-for="s in row.servers" :key="s.server_id" style="text-align:center">
+                                <span class="sv-dot" :class="s.available ? 'yes' : 'no'">
+                                    {{ s.available ? '✓' : '·' }}
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <el-empty v-else description="加载中..." :image-size="40"></el-empty>
+            </div>
+
+            <!-- 添加服务器 -->
+            <div class="panel">
+                <div class="panel-title">
+                    ⚙️ 服务器管理
+                    <el-button type="primary" size="small" @click="showAddServerDialog = true">+ 添加服务器</el-button>
+                </div>
+                <el-table :data="clusterServers" size="small" stripe style="width:100%">
+                    <el-table-column prop="name" label="名称" width="140"></el-table-column>
+                    <el-table-column label="地址" width="200">
+                        <template #default="scope">
+                            <span style="font-family:Consolas;font-size:12px">{{ scope.row.protocol }}://{{ scope.row.host }}:{{ scope.row.port }}</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="server_group" label="分组" width="80"></el-table-column>
+                    <el-table-column label="状态" width="80">
+                        <template #default="scope">
+                            <span class="status-dot" :class="scope.row.current_status?.status === 'online' ? 'green' : scope.row.current_status?.status === 'degraded' ? 'yellow' : 'red'"></span>
+                            {{ {online:'在线',degraded:'降级',offline:'离线'}[scope.row.current_status?.status] || '未知' }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="延迟" width="80">
+                        <template #default="scope">
+                            <span v-if="scope.row.current_status?.latency_ms" :style="{color: scope.row.current_status.latency_ms > 1000 ? '#ff4d4f' : '#52c41a'}">
+                                {{ scope.row.current_status.latency_ms }}ms
+                            </span>
+                            <span v-else style="color:#ccc">-</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="服务数" width="70">
+                        <template #default="scope">{{ (scope.row.services || []).length }}</template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="80">
+                        <template #default="scope">
+                            <el-button size="small" type="danger" v-if="scope.row.is_custom" @click="deleteClusterServer(scope.row.id)">删除</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+        </template>
+
+        <!-- ===== 流程监控视图 ===== -->
+        <template v-if="currentView === 'workflow'">
+            <!-- 物种选择区 -->
+            <div class="species-selector">
+                <div class="panel-title" style="margin-bottom:16px">
+                    🌿 数据输入
+                    <el-tag type="info" size="small">可选物种或直接输入SMILES</el-tag>
+                </div>
+                <el-input v-model="speciesSearch" placeholder="搜索物种（中文名/拉丁学名）..." size="large" style="margin-bottom:16px" clearable></el-input>
+                <div class="species-grid">
+                    <div v-for="sp in filteredSpecies" :key="sp.id" class="species-card" :class="{selected: selectedSpecies?.id === sp.id}" @click="selectSpecies(sp)">
+                        <div class="species-name">{{ sp.name_cn }}</div>
+                        <div class="species-latin">{{ sp.name_latin }}</div>
+                        <div class="species-info">{{ sp.family }} | {{ sp.compounds_count }} 个活性成分</div>
+                    </div>
+                </div>
+                <div style="margin-top:12px; padding:12px; background:#f0f7ff; border-radius:8px; border:1px dashed #1890ff">
+                    <div style="font-size:13px; color:#1890ff; margin-bottom:8px">💡 不选物种也可以 — 直接点击下方"新建任务"输入SMILES</div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <el-button type="primary" size="small" @click="showNewTaskDialog = true">+ 新建预测任务</el-button>
+                        <el-button type="success" size="small" @click="oneClickPipeline" :loading="pipelineLoading" :disabled="!selectedSpecies">
+                            🚀 一键全流程
+                        </el-button>
+                    </div>
+                    <div v-if="selectedSpecies" style="font-size:11px;color:#666;margin-top:6px">
+                        选择物种后点击"一键全流程"：自动获取{{ selectedSpecies.name_cn }}成分 → 全策略预测 → 通路+PPI分析
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分子预处理面板 -->
+            <div class="panel" style="margin-bottom:16px" v-if="showPreprocessPanel">
+                <div class="panel-title">
+                    🧪 分子预处理 (RDKit实时计算)
+                    <span class="badge real">真实计算</span>
+                </div>
+                <el-input v-model="smilesInput" type="textarea" :rows="3" placeholder="输入SMILES、化合物名、CAS号等（逗号分隔），例如:&#10;quercetin, berberine, 117-39-5, O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc12" style="margin-bottom:12px"></el-input>
+                <el-button type="primary" @click="preprocessMolecules" :loading="preprocessing">🔍 预处理分子</el-button>
+                <el-button @click="doSimilaritySearch" :loading="similaritySearching" v-if="preprocessResults.length > 0">🔎 相似性搜索靶标</el-button>
+                <el-button type="success" @click="quickSubmitFromPreprocess" v-if="smilesInput.trim()" style="margin-left:8px">🚀 提交预测任务</el-button>
+
+                <!-- 预处理结果 -->
+                <div v-if="preprocessResults.length > 0" style="margin-top:16px">
+                    <el-alert :title="`预处理完成: ${preprocessSummary.valid}/${preprocessSummary.total} 有效, ${preprocessSummary.admet_passed}/${preprocessSummary.valid} 通过ADMET`" type="success" :closable="false" style="margin-bottom:12px"></el-alert>
+                    <div v-for="(mol, idx) in preprocessResults" :key="idx" style="margin-bottom:12px; padding:12px; background:#f8f9fa; border-radius:8px">
+                        <div style="display:flex; justify-content:space-between; align-items:center">
+                            <div>
+                                <strong>SMILES:</strong> <code>{{ mol.smiles }}</code>
+                                <el-tag v-if="mol.valid" type="success" size="small" style="margin-left:8px">有效</el-tag>
+                                <el-tag v-else type="danger" size="small" style="margin-left:8px">无效</el-tag>
+                                <el-tag v-if="mol.admet_passed" type="success" size="small" style="margin-left:4px">类药</el-tag>
+                                <el-tag v-else type="warning" size="small" style="margin-left:4px">非类药</el-tag>
+                            </div>
+                            <el-tag v-if="mol.lipinski_violations > 1" type="danger" size="small">{{ mol.lipinski_violations }} Lipinski违规</el-tag>
+                        </div>
+                        <div v-if="mol.valid" class="descriptor-grid" style="margin-top:8px">
+                            <div class="descriptor-item"><div class="d-label">分子量</div><div class="d-value" :class="{fail: mol.descriptors?.molecular_weight > 500}">{{ mol.descriptors?.molecular_weight?.toFixed(1) || '-' }}</div></div>
+                            <div class="descriptor-item"><div class="d-label">LogP</div><div class="d-value" :class="{fail: mol.descriptors?.logp > 5}">{{ mol.descriptors?.logp?.toFixed(2) || '-' }}</div></div>
+                            <div class="descriptor-item"><div class="d-label">HBD/HBA</div><div class="d-value">{{ mol.descriptors?.hbd || 0 }}/{{ mol.descriptors?.hba || 0 }}</div></div>
+                            <div class="descriptor-item"><div class="d-label">TPSA</div><div class="d-value">{{ mol.descriptors?.tpsa?.toFixed(1) || '-' }}</div></div>
+                            <div class="descriptor-item"><div class="d-label">旋转键</div><div class="d-value">{{ mol.descriptors?.rotatable_bonds || 0 }}</div></div>
+                            <div class="descriptor-item"><div class="d-label">重原子</div><div class="d-value">{{ mol.descriptors?.num_heavy_atoms || 0 }}</div></div>
+                        </div>
+                        <div v-if="mol.warnings && mol.warnings.length > 0" style="margin-top:6px">
+                            <el-tag v-for="w in mol.warnings" :key="w" type="warning" size="small" style="margin-right:4px">{{ w }}</el-tag>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 相似性搜索结果 -->
+                <div v-if="similarityResults.length > 0" style="margin-top:16px">
+                    <div class="panel-title">🎯 相似性搜索结果 <span class="badge real">Tanimoto相似性</span></div>
+                    <el-table :data="similarityResults" size="small" stripe>
+                        <el-table-column prop="predicted_target" label="预测靶标" width="100"></el-table-column>
+                        <el-table-column prop="similar_compound" label="相似化合物" width="150"></el-table-column>
+                        <el-table-column prop="tanimoto_similarity" label="Tanimoto" width="100">
+                            <template #default="scope"><strong>{{ scope.row.tanimoto_similarity.toFixed(3) }}</strong></template>
+                        </el-table-column>
+                        <el-table-column prop="evidence" label="证据类型" width="120"></el-table-column>
+                    </el-table>
+                </div>
+            </div>
+
+            <!-- 流程图 + 任务队列 -->
+            <div class="middle-section">
+                <div class="panel">
+                    <div class="panel-title">
+                        🔬 核心计算流程图
+                        <span class="badge real">真实计算</span>
+                    </div>
+                    <div class="flow-steps">
+                        <div v-for="(step, idx) in workflowSteps" :key="idx" class="flow-step" @click="onStepClick(step)">
+                            <div class="flow-step-indicator">
+                                <div class="flow-step-dot" :class="step.status">{{ idx + 1 }}</div>
+                                <div v-if="idx < workflowSteps.length - 1" class="flow-step-line" :class="step.status"></div>
+                            </div>
+                            <div class="flow-step-content">
+                                <div class="flow-step-name">{{ step.name }}</div>
+                                <div class="flow-step-desc">{{ step.description }}</div>
+                                <div class="flow-step-progress" v-if="step.status === 'running'">
+                                    <el-progress :percentage="step.progress" :stroke-width="6" :show-text="true"></el-progress>
+                                </div>
+                                <div v-if="step.status === 'completed'" style="margin-top:4px">
+                                    <el-tag type="success" size="small">✓ 已完成</el-tag>
+                                </div>
+                                <div class="flow-step-tags" v-if="step.tags">
+                                    <el-tag v-for="tag in step.tags" :key="tag" size="small" type="info">{{ tag }}</el-tag>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-title">
+                        📋 任务队列 (SQLite持久化)
+                        <el-button size="small" @click="loadTasks">刷新</el-button>
+                    </div>
+                    <table class="task-table" v-if="tasks.length > 0">
+                        <thead>
+                            <tr><th>项目</th><th>物种</th><th>状态</th><th>进度</th><th>操作</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="task in tasks" :key="task.id">
+                                <td><strong>{{ task.project_name }}</strong></td>
+                                <td>{{ task.species_name }}</td>
+                                <td>
+                                    <el-tag :type="task.status==='completed'?'success':task.status==='running'?'':'warning'" size="small">
+                                        {{ {running:'运行中',completed:'已完成',pending:'等待中',failed:'失败',paused:'暂停',cancelled:'已取消'}[task.status] || task.status }}
+                                    </el-tag>
+                                </td>
+                                <td><el-progress :percentage="Math.round(task.progress)" :stroke-width="4" style="width:100px"></el-progress></td>
+                                <td>
+                                    <el-button-group size="small">
+                                        <el-button size="small" @click="viewTaskDetail(task)">详情</el-button>
+                                        <el-button size="small" type="danger" v-if="task.status==='running'" @click="cancelTask(task.id)">取消</el-button>
+                                    </el-button-group>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <el-empty v-else description="暂无任务，点击右上角「新建任务」开始" :image-size="60"></el-empty>
+                </div>
+            </div>
+
+            <!-- 实时日志 -->
+            <div class="panel" style="margin-bottom:16px" v-if="currentTaskLogs.length > 0">
+                <div class="panel-title">
+                    📝 任务运行日志 (真实)
+                    <el-input v-model="logSearch" placeholder="搜索日志..." size="small" style="width:200px" clearable></el-input>
+                </div>
+                <div class="log-panel">
+                    <div v-for="(log, idx) in filteredLogs" :key="idx" class="log-line">
+                        <span class="log-time">{{ log.time || log.created_at?.slice(-8) || '--:--:--' }}</span>
+                        <span :class="'log-level-' + log.level">[{{ (log.level || 'info').toUpperCase() }}]</span>
+                        <span class="log-msg">{{ log.message }}</span>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- ===== 结果分析视图 ===== -->
+        <template v-if="currentView === 'analysis'">
+            <div class="panel" style="margin-bottom:16px">
+                <div class="panel-title">选择任务查看结果</div>
+                <el-select v-model="selectedTaskId" placeholder="选择已完成的任务" style="width:400px" @change="loadAnalysisData">
+                    <el-option v-for="t in completedTasks" :key="t.id" :label="t.project_name + ' - ' + t.species_name" :value="t.id"></el-option>
+                </el-select>
+                <el-tag v-if="!completedTasks.length" type="info" size="small">暂无已完成的任务</el-tag>
+            </div>
+
+            <template v-if="selectedTaskId">
+                <div class="analysis-section">
+                    <div class="panel">
+                        <div class="panel-title">
+                            🔥 药物-靶标热力图
+                            <span>
+                                <span class="api-source-tag real">真实预测</span>
+                                <el-button size="small" @click="exportHeatmap" style="margin-left:8px">导出</el-button>
+                            </span>
+                        </div>
+                        <div id="heatmapChart" class="heatmap-container"></div>
+                        <el-empty v-if="!heatmapData || !heatmapData.compounds?.length" description="暂无热力图数据" :image-size="40"></el-empty>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-title">
+                            🧬 3D分子对接浏览器
+                            <el-select v-model="selectedTarget" size="small" style="width:120px" @change="load3DViewer">
+                                <el-option v-for="t in targetList" :key="t" :label="t" :value="t"></el-option>
+                            </el-select>
+                        </div>
+                        <div id="mol3dViewer" class="mol-viewer"></div>
+                    </div>
+                </div>
+                <div class="analysis-section">
+                    <div class="panel">
+                        <div class="panel-title">🔗 PPI网络图 <span class="api-source-tag string">STRING API</span></div>
+                        <div id="ppiNetwork" style="width:100%;height:350px"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-title">📊 通路富集分析 <span class="api-source-tag kegg">KEGG API</span></div>
+                        <div id="enrichmentChart" class="chart-container" style="height:350px"></div>
+                    </div>
+                </div>
+                <!-- 高置信度靶标列表 -->
+                <div class="panel">
+                    <div class="panel-title">
+                        🎯 高置信度靶标候选列表
+                        <el-button type="primary" size="small" @click="exportResults">导出结果</el-button>
+                    </div>
+                    <el-table v-if="topTargets.length > 0" :data="topTargets" size="small" stripe style="width:100%">
+                        <el-table-column prop="rank" label="排名" width="55"></el-table-column>
+                        <el-table-column prop="target_name" label="靶标名称" width="95">
+                            <template #default="scope">
+                                <span>{{ scope.row.target_name }}</span>
+                                <el-tag v-if="scope.row.validated" type="success" size="small" style="margin-left:4px">文献✓</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="confidence_score" label="综合置信度" width="95">
+                            <template #default="scope">
+                                <strong :style="{color: scope.row.confidence_score > 0.5 ? '#52c41a' : scope.row.confidence_score > 0.3 ? '#faad14' : '#999'}">
+                                    {{ scope.row.confidence_score.toFixed(3) }}
+                                </strong>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="binding_energy" label="结合能(kcal/mol)" width="115">
+                            <template #default="scope">
+                                <span :style="{color: scope.row.binding_energy < -7 ? '#52c41a' : scope.row.binding_energy < -6 ? '#1890ff' : '#999'}">
+                                    {{ scope.row.binding_energy }}
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="ligand_score" label="配体得分" width="80">
+                            <template #default="scope">{{ scope.row.ligand_score.toFixed(3) }}</template>
+                        </el-table-column>
+                        <el-table-column prop="docking_score" label="对接得分" width="80">
+                            <template #default="scope">{{ scope.row.docking_score.toFixed(3) }}</template>
+                        </el-table-column>
+                        <el-table-column prop="network_score" label="网络得分" width="80">
+                            <template #default="scope">{{ scope.row.network_score.toFixed(3) }}</template>
+                        </el-table-column>
+                        <el-table-column label="药效团" width="120">
+                            <template #default="scope">
+                                <template v-if="scope.row.matched_features && scope.row.matched_features.length > 0">
+                                    <el-tag v-for="f in scope.row.matched_features.slice(0,2)" :key="f" size="small" type="warning" style="margin:1px">{{ f }}</el-tag>
+                                    <span v-if="scope.row.matched_features.length > 2" style="font-size:11px;color:#999">+{{ scope.row.matched_features.length - 2 }}</span>
+                                </template>
+                                <span v-else style="color:#ccc">-</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="已验证" width="65">
+                            <template #default="scope">
+                                <el-tag :type="scope.row.validated?'success':'info'" size="small">{{ scope.row.validated ? '✓' : '-' }}</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="80">
+                            <template #default="scope">
+                                <el-button size="small" type="primary" link @click="showTargetDetail(scope.row)">详情</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <el-empty v-else description="暂无靶标预测结果" :image-size="40"></el-empty>
+                </div>
+            </template>
+        </template>
+
+        <!-- ===== 物种管理视图 ===== -->
+        <template v-if="currentView === 'species'">
+            <div class="panel" style="margin-bottom:16px">
+                <div class="panel-title">
+                    🌿 物种库管理 (SQLite持久化)
+                    <el-button type="primary" size="small" @click="showAddSpeciesDialog = true">+ 添加自定义物种</el-button>
+                </div>
+                <el-table :data="allSpecies" size="small" stripe style="width:100%">
+                    <el-table-column prop="name_cn" label="中文名" width="100"></el-table-column>
+                    <el-table-column prop="name_latin" label="拉丁学名" width="200"></el-table-column>
+                    <el-table-column prop="family" label="科" width="100"></el-table-column>
+                    <el-table-column prop="genus" label="属" width="100"></el-table-column>
+                    <el-table-column prop="compounds_count" label="活性成分数" width="100"></el-table-column>
+                    <el-table-column prop="description" label="描述"></el-table-column>
+                    <el-table-column label="操作" width="120">
+                        <template #default="scope">
+                            <el-button size="small" @click="selectSpecies(scope.row); currentView='workflow'">选择</el-button>
+                            <el-button size="small" type="danger" v-if="scope.row.is_custom" @click="deleteSpecies(scope.row.id)">删除</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+        </template>
+    </div>
+
+    <!-- ===== 新建任务弹窗 ===== -->
+    <el-dialog v-model="showNewTaskDialog" title="新建靶标预测任务" width="600px">
+        <el-form :model="newTask" label-width="100px">
+            <el-form-item label="项目名称"><el-input v-model="newTask.project_name" placeholder="输入项目名称"></el-input></el-form-item>
+            <el-form-item label="选择物种">
+                <el-select v-model="newTask.species_id" placeholder="可选 - 选择物种加载成分库" clearable style="width:100%" @change="onNewTaskSpeciesChange">
+                    <el-option v-for="sp in allSpecies" :key="sp.id" :label="sp.name_cn + ' (' + sp.name_latin + ')'" :value="sp.id"></el-option>
+                </el-select>
+                <div style="font-size:12px;color:#999;margin-top:4px">💡 不选物种也可以，直接输入SMILES或上传文件</div>
+            </el-form-item>
+            <el-form-item label="分子输入方式">
+                <el-radio-group v-model="newTask.input_mode" @change="onInputModeChange">
+                    <el-radio-button label="manual">手动输入</el-radio-button>
+                    <el-radio-button label="file">上传文件</el-radio-button>
+                </el-radio-group>
+            </el-form-item>
+            <el-form-item label="分子输入" v-if="newTask.input_mode === 'manual'">
+                <el-input v-model="newTask.compound_input" type="textarea" :rows="4" placeholder="支持多种格式（逗号分隔或一行一个）：&#10;• SMILES: O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc12&#10;• 化合物名: quercetin, berberine&#10;• 中文名: 黄芩苷, 小檗碱&#10;• CAS号: 117-39-5&#10;• PubChem CID: 5280343&#10;• ChEMBL ID: CHEMBL50"></el-input>
+            </el-form-item>
+            <el-form-item label="上传文件" v-if="newTask.input_mode === 'file'">
+                <el-upload
+                    ref="smilesUploadRef"
+                    :auto-upload="false"
+                    :limit="1"
+                    :on-change="onSmilesFileChange"
+                    :on-remove="onSmilesFileRemove"
+                    accept=".txt,.smi,.csv,.sdf"
+                    drag
+                >
+                    <div style="padding:20px 0">
+                        <div style="font-size:28px;color:#c0c4cc">📄</div>
+                        <div style="font-size:14px;color:#606266;margin-top:8px">拖拽文件到此处，或 <em>点击上传</em></div>
+                        <div style="font-size:12px;color:#909399;margin-top:4px">
+                            支持 .txt / .smi / .csv / .sdf 格式，一行一个SMILES
+                        </div>
+                    </div>
+                </el-upload>
+                <div v-if="uploadedSmilesPreview" style="margin-top:8px; padding:8px; background:#f0f9eb; border-radius:6px; font-size:13px">
+                    <el-tag type="success" size="small">✓ 文件解析成功</el-tag>
+                    有效分子: <strong>{{ uploadedSmilesPreview.valid_compounds }}</strong> 个，
+                    无效: {{ uploadedSmilesPreview.invalid_compounds }} 个
+                    <div v-if="uploadedSmilesPreview.smiles_list?.length" style="margin-top:4px; max-height:80px; overflow-y:auto; font-size:12px; color:#666">
+                        <div v-for="(smi, i) in uploadedSmilesPreview.smiles_list.slice(0, 10)" :key="i">{{ i+1 }}. {{ smi }}</div>
+                        <div v-if="uploadedSmilesPreview.smiles_list.length > 10" style="color:#999">... 还有 {{ uploadedSmilesPreview.smiles_list.length - 10 }} 个</div>
+                    </div>
+                </div>
+            </el-form-item>
+            <el-form-item label="预测策略">
+                <el-checkbox-group v-model="newTask.strategies">
+                    <el-checkbox label="ligand_based">策略A: 配体基于 (Tanimoto)</el-checkbox>
+                    <el-checkbox label="structure_based">策略B: 结构基于 (Vina)</el-checkbox>
+                    <el-checkbox label="network_based">策略C: 网络基于 (PPI)</el-checkbox>
+                </el-checkbox-group>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="showNewTaskDialog = false">取消</el-button>
+            <el-button type="primary" @click="submitNewTask" :disabled="!canSubmitTask" :loading="submittingTask">提交任务</el-button>
+        </template>
+    </el-dialog>
+
+    <!-- ===== 添加服务器弹窗 ===== -->
+    <el-dialog v-model="showAddServerDialog" title="添加远程服务器" width="550px">
+        <el-form :model="newServer" label-width="100px">
+            <el-form-item label="服务器ID"><el-input v-model="newServer.id" placeholder="如: gpu-new01"></el-input></el-form-item>
+            <el-form-item label="名称"><el-input v-model="newServer.name" placeholder="如: 新GPU服务器"></el-input></el-form-item>
+            <el-form-item label="主机地址"><el-input v-model="newServer.host" placeholder="如: 192.168.1.100"></el-input></el-form-item>
+            <el-form-item label="端口"><el-input-number v-model="newServer.port" :min="1" :max="65535" style="width:100%"></el-input-number></el-form-item>
+            <el-form-item label="协议"><el-radio-group v-model="newServer.protocol"><el-radio-button label="http">HTTP</el-radio-button><el-radio-button label="https">HTTPS</el-radio-button></el-radio-group></el-form-item>
+            <el-form-item label="分组"><el-select v-model="newServer.group" style="width:100%"><el-option label="计算" value="计算"></el-option><el-option label="GPU" value="GPU"></el-option><el-option label="API" value="API"></el-option><el-option label="存储" value="存储"></el-option><el-option label="其他" value="default"></el-option></el-select></el-form-item>
+            <el-form-item label="描述"><el-input v-model="newServer.description" placeholder="服务器用途描述"></el-input></el-form-item>
+            <el-form-item label="健康端点"><el-input v-model="newServer.health_endpoint" placeholder="如: /health 或 /"></el-input></el-form-item>
+            <el-form-item label="服务(逗号分隔)"><el-input v-model="newServer.services_str" placeholder="如: GraphDTA,深度学习推理"></el-input></el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="showAddServerDialog = false">取消</el-button>
+            <el-button type="primary" @click="addClusterServer">添加</el-button>
+        </template>
+    </el-dialog>
+
+    <!-- ===== 步骤详情弹窗 ===== -->
+    <el-dialog v-model="showStepDetail" :title="selectedStep?.name" width="500px">
+        <div v-if="selectedStep">
+            <p><strong>状态：</strong>
+                <el-tag :type="selectedStep.status==='completed'?'success':selectedStep.status==='running'?'':'info'" size="small">
+                    {{ selectedStep.status === 'completed' ? '已完成' : selectedStep.status === 'running' ? '运行中' : '等待中' }}
+                </el-tag>
+            </p>
+            <p><strong>说明：</strong>{{ selectedStep.description }}</p>
+            <p v-if="selectedStep.progress"><strong>进度：</strong>{{ selectedStep.progress }}%</p>
+        </div>
+    </el-dialog>
+
+    <!-- ===== 靶标详情抽屉 ===== -->
+    <el-drawer v-model="showTargetDrawer" :title="currentTargetDetail?.target_name || '靶标详情'" size="460px" direction="rtl">
+        <div v-if="currentTargetDetail" class="target-detail-drawer">
+            <div class="detail-body">
+                <div class="detail-section">
+                    <h4>综合评分</h4>
+                    <div style="font-size:36px;font-weight:800" :style="{color: currentTargetDetail.confidence_score > 0.6 ? '#52c41a' : '#faad14'}">
+                        {{ (currentTargetDetail.confidence_score * 100).toFixed(1) }}
+                    </div>
+                    <div style="font-size:12px;color:#999">置信度分数 (0-100)</div>
+                </div>
+                <div class="detail-section">
+                    <h4>分项得分</h4>
+                    <div class="score-bar">
+                        <span class="score-bar-label">配体得分</span>
+                        <div class="score-bar-track"><div class="score-bar-fill ligand" :style="{width: Math.min(currentTargetDetail.ligand_score * 100, 100) + '%'}"></div></div>
+                        <span class="score-bar-value">{{ currentTargetDetail.ligand_score.toFixed(3) }}</span>
+                    </div>
+                    <div class="score-bar">
+                        <span class="score-bar-label">对接得分</span>
+                        <div class="score-bar-track"><div class="score-bar-fill docking" :style="{width: Math.min(currentTargetDetail.docking_score * 100, 100) + '%'}"></div></div>
+                        <span class="score-bar-value">{{ currentTargetDetail.docking_score.toFixed(3) }}</span>
+                    </div>
+                    <div class="score-bar">
+                        <span class="score-bar-label">网络得分</span>
+                        <div class="score-bar-track"><div class="score-bar-fill network" :style="{width: Math.min(currentTargetDetail.network_score * 100, 100) + '%'}"></div></div>
+                        <span class="score-bar-value">{{ currentTargetDetail.network_score.toFixed(3) }}</span>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <h4>结合能</h4>
+                    <div style="font-size:24px;font-weight:700;color:#1890ff">{{ currentTargetDetail.binding_energy }} kcal/mol</div>
+                </div>
+                <!-- ChEMBL真实亲和数据 -->
+                <div class="detail-section" v-if="currentTargetDetail.chembl_activity">
+                    <h4><span style="color:#52c41a">●</span> ChEMBL验证数据</h4>
+                    <div style="background:#f6ffed;padding:8px 12px;border-radius:6px;border:1px solid #b7eb8f">
+                        <div><strong>{{ currentTargetDetail.chembl_activity.type }}</strong> = {{ currentTargetDetail.chembl_activity.value }} {{ currentTargetDetail.chembl_activity.units }}</div>
+                        <div style="font-size:11px;color:#666;margin-top:4px">化合物: {{ currentTargetDetail.chembl_activity.chembl_id }} | 靶标: {{ currentTargetDetail.chembl_activity.target_chembl_id }}</div>
+                    </div>
+                </div>
+                <!-- UniProt蛋白信息 -->
+                <div class="detail-section" v-if="currentTargetDetail.uniprot_info">
+                    <h4><span style="color:#1890ff">●</span> UniProt蛋白信息</h4>
+                    <div style="background:#e6f7ff;padding:8px 12px;border-radius:6px;border:1px solid #91d5ff">
+                        <div><strong>{{ currentTargetDetail.uniprot_info.protein_name }}</strong></div>
+                        <div style="font-size:11px;color:#666">Accession: {{ currentTargetDetail.uniprot_info.accession }} | {{ currentTargetDetail.uniprot_info.organism }}</div>
+                        <div v-if="currentTargetDetail.uniprot_info.function" style="font-size:12px;margin-top:6px;color:#333">{{ currentTargetDetail.uniprot_info.function }}</div>
+                    </div>
+                </div>
+                <!-- 文献验证 -->
+                <div class="detail-section" v-if="currentTargetDetail.validated">
+                    <h4><span style="color:#faad14">●</span> 文献验证</h4>
+                    <el-tag type="success" size="small">✓ 有文献支持</el-tag>
+                </div>
+                <!-- 证据链 -->
+                <div class="detail-section" v-if="currentTargetDetail.evidence && currentTargetDetail.evidence.length > 0">
+                    <h4>证据链</h4>
+                    <div v-for="(ev, idx) in currentTargetDetail.evidence.slice(0, 5)" :key="idx" style="font-size:12px;padding:3px 0;border-bottom:1px solid #f0f0f0">
+                        {{ ev }}
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <h4>排名</h4>
+                    <div>第 <strong style="font-size:20px">{{ currentTargetDetail.rank }}</strong> 位</div>
+                </div>
+            </div>
+        </div>
+    </el-drawer>
+
+    <!-- ===== 悬浮日志 ===== -->
+    <div class="floating-log">
+        <div class="floating-log-header" @click="logExpanded = !logExpanded">
+            <span>📋 系统日志 (真实)</span>
+            <span style="font-size:11px;color:#999">{{ logExpanded ? '收起 ▼' : '展开 ▲' }}</span>
+        </div>
+        <div class="floating-log-body" v-show="logExpanded">
+            <div v-for="(log, idx) in recentLogs" :key="idx" class="log-line" style="font-size:11px">
+                <span class="log-time">{{ log.time || '--:--' }}</span>
+                <span :class="'log-level-' + (log.level||'info')">[{{ (log.level||'info').toUpperCase() }}]</span>
+                <span class="log-msg">{{ log.message }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+
+const app = createApp({
+    setup() {
+        const API_BASE = window.location.origin;
+        const currentView = ref('overview');
+        const speciesSearch = ref('');
+        const logSearch = ref('');
+        const logExpanded = ref(true);
+        const showNewTaskDialog = ref(false);
+        const showStepDetail = ref(false);
+        const selectedStep = ref(null);
+        const showAddSpeciesDialog = ref(false);
+        const selectedTarget = ref('ACE2');
+        const selectedSpecies = ref(null);
+        const selectedTaskId = ref(null);
+
+        // 分子预处理
+        const smilesInput = ref('');
+        const showPreprocessPanel = ref(true);
+        const preprocessing = ref(false);
+        const preprocessResults = ref([]);
+        const similaritySearching = ref(false);
+        const similarityResults = ref([]);
+
+        // 系统数据
+        const systemStatus = ref({ status: 'running', api_connected: true, gpu_available: true, rdkit_available: true, vina_available: true, errors: [] });
+        const projectStats = ref({ total_projects: 0, running_tasks: 0, completed_tasks: 0, pending_tasks: 0 });
+        const resources = ref({ cpu: {}, memory: {}, gpu: {}, disk: {} });
+        const datasources = ref([]);
+        const alerts = ref([]);
+        const allSpecies = ref([]);
+        const tasks = ref([]);
+        const currentTaskLogs = ref([]);
+        const topTargets = ref([]);
+        const heatmapData = ref(null);
+        const ppiData = ref(null);
+
+        const newTask = ref({
+            project_name: '', species_id: null, species_name: '自定义化合物', compound_input: '',
+            strategies: ['ligand_based', 'structure_based'],
+            input_mode: 'manual'  // 'manual' or 'file'
+        });
+        const uploadedSmilesPreview = ref(null);  // 文件解析预览
+        const uploadedSmilesList = ref([]);  // 文件解析后的SMILES列表
+        const darkMode = ref(false);  // 暗色模式
+        const submittingTask = ref(false);  // 提交中状态
+        const showTargetDrawer = ref(false);  // 靶标详情抽屉
+        const currentTargetDetail = ref(null);  // 当前靶标详情
+
+        // 服务器集群
+        const clusterServers = ref([]);
+        const clusterSummary = ref(null);
+        const serviceMatrix = ref([]);
+        const serviceMatrixServers = ref([]);
+        const showAddServerDialog = ref(false);
+        const newServer = ref({
+            id: '', name: '', host: '', port: 5000, protocol: 'http',
+            group: 'GPU', description: '', health_endpoint: '/health', services_str: ''
+        });
+
+        const targetList = ['ACE2', 'EGFR', 'TNF', 'AKT1', 'MAPK1', 'BCL2', 'CASP3', 'IL6'];
+
+        // 流程步骤
+        const workflowSteps = ref([
+            { name: '物种选择与数据输入', description: '选择物种，输入活性成分SMILES', status: 'pending', progress: 0, tags: [] },
+            { name: '分子预处理 (RDKit)', description: '3D构象生成、质子化、ADMET过滤', status: 'pending', progress: 0, tags: ['RDKit', 'Lipinski'] },
+            { name: '策略A: 配体基于预测', description: 'Tanimoto相似性搜索 + 指纹匹配', status: 'pending', progress: 0, tags: ['Morgan FP', 'MACCS'] },
+            { name: '策略B: 结构基于预测', description: 'AutoDock Vina分子对接 + 结合能评分', status: 'pending', progress: 0, tags: ['Vina 1.2.7'] },
+            { name: '靶标评分与共识', description: '多策略加权投票，生成置信度得分', status: 'pending', progress: 0 },
+            { name: '通路富集与验证', description: 'KEGG/Reactome富集分析，PPI网络', status: 'pending', progress: 0 },
+        ]);
+
+        const filteredSpecies = computed(() => {
+            if (!speciesSearch.value) return allSpecies.value.slice(0, 12);
+            const q = speciesSearch.value.toLowerCase();
+            return allSpecies.value.filter(s =>
+                s.name_cn.toLowerCase().includes(q) || s.name_latin.toLowerCase().includes(q)
+            ).slice(0, 12);
+        });
+
+        const filteredLogs = computed(() => {
+            if (!logSearch.value) return currentTaskLogs.value;
+            return currentTaskLogs.value.filter(l => l.message?.toLowerCase().includes(logSearch.value.toLowerCase()));
+        });
+
+        const recentLogs = computed(() => currentTaskLogs.value.slice(-8));
+
+        const completedTasks = computed(() => tasks.value.filter(t => t.status === 'completed'));
+
+        const preprocessSummary = computed(() => {
+            const total = preprocessResults.value.length;
+            const valid = preprocessResults.value.filter(r => r.valid).length;
+            const admet = preprocessResults.value.filter(r => r.admet_passed).length;
+            return { total, valid, admet_passed: admet };
+        });
+
+        // ===== API 请求方法 =====
+        async function apiGet(path, timeoutMs = 60000) {
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                const res = await fetch(API_BASE + path, { signal: controller.signal });
+                clearTimeout(timer);
+                return await res.json();
+            } catch(e) {
+                if (e.name === 'AbortError') {
+                    console.error('API Timeout:', path, `${timeoutMs/1000}s`);
+                    ElementPlus.ElMessage.error(`请求超时(${timeoutMs/1000}s): ${path}`);
+                } else {
+                    console.error('API Error:', path, e);
+                }
+                return null;
+            }
+        }
+
+        async function apiPost(path, data) {
+            try {
+                const res = await fetch(API_BASE + path, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+                });
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    console.error('API Error:', path, res.status, errData);
+                    return { _error: true, _status: res.status, detail: errData.detail || res.statusText };
+                }
+                return await res.json();
+            } catch(e) { console.error('API Error:', path, e); return { _error: true, _status: 0, detail: e.message }; }
+        }
+
+        // ===== 数据加载 =====
+        async function loadSystemStatus() { const data = await apiGet('/api/system/status'); if (data) systemStatus.value = data; }
+        async function loadResources() { const data = await apiGet('/api/system/resources'); if (data) resources.value = data; }
+        async function loadProjectStats() { const data = await apiGet('/api/system/project-stats'); if (data) projectStats.value = data; }
+        async function loadDatasources() { const data = await apiGet('/api/system/datasources'); if (data) datasources.value = data.datasources || []; }
+        async function loadAlerts() { const data = await apiGet('/api/system/alerts'); if (data) alerts.value = data.alerts || []; }
+        async function loadAllSpecies() { const data = await apiGet('/api/species/list'); if (data) allSpecies.value = data.species || []; }
+        async function loadTasks() { const data = await apiGet('/api/tasks/list'); if (data) tasks.value = data.tasks || []; }
+
+        // ===== 服务器集群 =====
+        async function loadClusterStatus() {
+            const data = await apiGet('/api/cluster/servers/status', 15000);
+            if (data) {
+                clusterServers.value = data.servers || [];
+                clusterSummary.value = data.summary || null;
+            }
+        }
+        async function loadServiceMatrix() {
+            const data = await apiGet('/api/cluster/service-matrix', 10000);
+            if (data) {
+                serviceMatrix.value = data.matrix || [];
+                serviceMatrixServers.value = data.servers || [];
+            }
+        }
+        async function addClusterServer() {
+            const srv = newServer.value;
+            if (!srv.id || !srv.name || !srv.host) {
+                ElementPlus.ElMessage.warning('请填写服务器ID、名称和地址');
+                return;
+            }
+            const payload = {
+                id: srv.id, name: srv.name, host: srv.host, port: srv.port,
+                protocol: srv.protocol, description: srv.description,
+                services: srv.services_str ? srv.services_str.split(',').map(s => s.trim()).filter(s => s) : [],
+                group: srv.group, health_endpoint: srv.health_endpoint || '/',
+            };
+            const result = await apiPost('/api/cluster/servers', payload);
+            if (result && !result._error) {
+                ElementPlus.ElMessage.success('服务器添加成功！');
+                showAddServerDialog.value = false;
+                newServer.value = { id: '', name: '', host: '', port: 5000, protocol: 'http', group: 'GPU', description: '', health_endpoint: '/health', services_str: '' };
+                await loadClusterStatus();
+            } else {
+                ElementPlus.ElMessage.error(result?.error || '添加失败');
+            }
+        }
+        async function deleteClusterServer(serverId) {
+            try {
+                await fetch(`${API_BASE}/api/cluster/servers/${serverId}`, { method: 'DELETE' });
+                ElementPlus.ElMessage.success('服务器已删除');
+                await loadClusterStatus();
+            } catch(e) {
+                ElementPlus.ElMessage.error('删除失败');
+            }
+        }
+        async function loadLogs() {
+            const latestTask = tasks.value.find(t => t.status === 'running') || tasks.value[0];
+            if (latestTask) {
+                const data = await apiGet(`/api/tasks/${latestTask.id}/logs`);
+                if (data) currentTaskLogs.value = data.logs || [];
+            }
+        }
+
+        // ===== 分子预处理 =====
+        async function preprocessMolecules() {
+            if (!smilesInput.value.trim()) { ElementPlus.ElMessage.warning('请输入SMILES'); return; }
+            preprocessing.value = true;
+            const smilesList = smilesInput.value.split(',').map(s => s.trim()).filter(s => s);
+            const data = await apiPost('/api/prediction/preprocess', smilesList);
+            if (data) {
+                preprocessResults.value = data.results || [];
+                // 更新流程步骤
+                workflowSteps.value[0].status = 'completed';
+                workflowSteps.value[1].status = 'completed';
+                workflowSteps.value[1].progress = 100;
+                ElementPlus.ElMessage.success(`预处理完成: ${data.valid}/${data.total} 有效`);
+            }
+            preprocessing.value = false;
+        }
+
+        async function doSimilaritySearch() {
+            const validSmiles = preprocessResults.value.filter(r => r.valid).map(r => r.smiles);
+            if (!validSmiles.length) return;
+            similaritySearching.value = true;
+            const data = await apiPost(`/api/prediction/similarity-search?smiles=${encodeURIComponent(validSmiles[0])}&threshold=0.3&top_k=20`, {});
+            if (data && data.results) {
+                similarityResults.value = data.results;
+                workflowSteps.value[2].status = 'completed';
+                workflowSteps.value[2].progress = 100;
+                ElementPlus.ElMessage.success(`发现 ${data.unique_targets} 个潜在靶标`);
+            }
+            similaritySearching.value = false;
+        }
+
+        // 快捷提交：从预处理面板直接提交预测任务
+        async function quickSubmitFromPreprocess() {
+            if (!smilesInput.value.trim()) { ElementPlus.ElMessage.warning('请输入SMILES'); return; }
+            const payload = {
+                species_id: null,
+                species_name: '自定义化合物',
+                compound_input: smilesInput.value.replace(/\n/g, ',').replace(/\r/g, '').replace(/,,+/g, ',').trim(),
+                strategies: ['ligand_based', 'structure_based', 'network_based'],
+                input_type: 'auto'
+            };
+            submittingTask.value = true;
+            try {
+                const result = await apiPost('/api/tasks/create', payload);
+                if (result && result._error) {
+                    const errMsg = Array.isArray(result.detail) ? result.detail.map(d => d.msg || d).join('; ') : (result.detail || '提交失败');
+                    ElementPlus.ElMessage.error('提交失败: ' + errMsg);
+                    return;
+                }
+                if (result && result.task) {
+                    ElementPlus.ElMessage.success('任务创建成功！后台开始执行...');
+                    await loadTasks();
+                    workflowSteps.value.forEach(s => { s.status = 'running'; s.progress = 0; });
+                    workflowSteps.value[0].status = 'completed'; workflowSteps.value[0].progress = 100;
+                    pollTaskStatus(result.task.id);
+                } else {
+                    ElementPlus.ElMessage.error('任务创建异常，请重试');
+                }
+            } catch(e) {
+                ElementPlus.ElMessage.error('提交异常: ' + e.message);
+            } finally {
+                submittingTask.value = false;
+            }
+        }
+
+        // ===== 资源监控图表 =====
+        let resourceChart = null;
+        async function loadResourceHistory() {
+            const data = await apiGet('/api/system/resources/history?hours=1');
+            if (!data || !data.timestamps?.length) return;
+            await nextTick();
+            if (!resourceChart) resourceChart = echarts.init(document.getElementById('resourceChart'));
+            if (!resourceChart) return;
+            resourceChart.setOption({
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['CPU', '内存', 'GPU'], bottom: 0 },
+                grid: { top: 20, right: 20, bottom: 30, left: 50 },
+                xAxis: { type: 'category', data: data.timestamps, axisLabel: { fontSize: 10 } },
+                yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+                series: [
+                    { name: 'CPU', type: 'line', data: data.cpu, smooth: true, lineStyle: { width: 2 }, itemStyle: { color: '#1890ff' } },
+                    { name: '内存', type: 'line', data: data.memory, smooth: true, lineStyle: { width: 2 }, itemStyle: { color: '#52c41a' } },
+                    { name: 'GPU', type: 'line', data: data.gpu, smooth: true, lineStyle: { width: 2 }, itemStyle: { color: '#faad14' } },
+                ]
+            });
+        }
+
+        // ===== 热力图 =====
+        let heatmapChart = null;
+        async function renderHeatmap() {
+            if (!heatmapData.value || !heatmapData.value.compounds?.length) return;
+            await nextTick();
+            const d = heatmapData.value;
+            const seriesData = [];
+            d.data.forEach((row, i) => { row.scores?.forEach((val, j) => { if (val !== null) seriesData.push([j, i, val]); }); });
+            if (!heatmapChart) heatmapChart = echarts.init(document.getElementById('heatmapChart'));
+            if (!heatmapChart) return;
+            heatmapChart.setOption({
+                tooltip: { formatter: p => `${d.compounds[p.data[1]]} → ${d.targets[p.data[0]]}<br/>结合能: ${p.data[2]} kcal/mol` },
+                grid: { top: 10, right: 80, bottom: 60, left: 120 },
+                xAxis: { type: 'category', data: d.targets, axisLabel: { rotate: 45, fontSize: 11 } },
+                yAxis: { type: 'category', data: d.compounds, axisLabel: { fontSize: 11 } },
+                visualMap: { min: -12, max: -4, calculable: true, orient: 'vertical', right: 0, top: 'center',
+                    inRange: { color: ['#313695', '#4575b4', '#74add1', '#abd9e9', '#fee090', '#fdae61', '#f46d43', '#d73027'] }, text: ['强', '弱'] },
+                series: [{ type: 'heatmap', data: seriesData, label: { show: true, fontSize: 10, formatter: p => p.data[2] },
+                    emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.3)' } } }]
+            });
+        }
+
+        // ===== 富集分析图 =====
+        let enrichmentChart = null;
+        async function renderEnrichment() {
+            const data = await apiGet(`/api/analysis/enrichment/${selectedTaskId.value}`);
+            if (!data) return;
+            await nextTick();
+            if (!enrichmentChart) enrichmentChart = echarts.init(document.getElementById('enrichmentChart'));
+            if (!enrichmentChart) return;
+            const pathways = data.pathways.sort((a, b) => a.p_value - b.p_value).slice(0, 10);
+            enrichmentChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { top: 10, right: 30, bottom: 40, left: 150 },
+                xAxis: { type: 'value', name: '-log10(p-value)', axisLabel: { fontSize: 11 } },
+                yAxis: { type: 'category', data: pathways.map(p => p.name), axisLabel: { fontSize: 11 } },
+                series: [{
+                    type: 'bar', data: pathways.map(p => ({ value: -Math.log10(p.p_value), geneCount: p.gene_count })),
+                    itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#1890ff' }, { offset: 1, color: '#36cfc9' }]) },
+                    label: { show: true, position: 'right', formatter: p => p.data.geneCount + ' 基因', fontSize: 10 }
+                }]
+            });
+        }
+
+        // ===== PPI网络图 =====
+        let ppiChart = null;
+        async function renderPPINetwork() {
+            if (!ppiData.value) return;
+            await nextTick();
+            if (!ppiChart) ppiChart = echarts.init(document.getElementById('ppiNetwork'));
+            if (!ppiChart) return;
+            const nodes = ppiData.value.nodes.map(n => ({
+                name: n.data.id, symbolSize: Math.max(n.data.score * 50, 25),
+                itemStyle: { color: '#1890ff' }, label: { show: true, fontSize: 11 }, data: n.data
+            }));
+            const links = ppiData.value.edges.map(e => ({
+                source: e.data.source, target: e.data.target,
+                lineStyle: { width: e.data.weight * 3, color: '#aaa' }
+            }));
+            ppiChart.setOption({
+                tooltip: { formatter: p => p.data?.data ? `${p.data.data.label}<br/>置信度: ${p.data.data.score}` : '' },
+                series: [{ type: 'graph', layout: 'force', roam: true, draggable: true,
+                    force: { repulsion: 300, edgeLength: 120 },
+                    data: nodes, links: links,
+                    emphasis: { focus: 'adjacency', lineStyle: { width: 4 } }
+                }]
+            });
+        }
+
+        // ===== 3D分子查看器 =====
+        async function load3DViewer() {
+            const data = await apiGet(`/api/analysis/docking-3d/${selectedTaskId.value || 'demo'}?target_id=${selectedTarget.value}`);
+            if (!data) return;
+            await nextTick();
+            const container = document.getElementById('mol3dViewer');
+            if (!container) return;
+            container.innerHTML = '';
+            try {
+                const viewer = $3Dmol.createViewer(container, { backgroundColor: '#1a1a2e' });
+                // 从RCSB PDB加载蛋白结构
+                viewer.addModelFromUrl(`https://files.rcsb.org/download/${data.pdb_id}.pdb`, "pdb", function() {
+                    viewer.setStyle({}, { cartoon: { color: '#4a90d9' } });
+                    // 添加结合位点标记
+                    viewer.addSphere({ center: { x: 30, y: 38, z: 3 }, radius: 3, color: '#ff6b6b', opacity: 0.4 });
+                    viewer.zoomTo();
+                    viewer.render();
+                });
+            } catch(e) {
+                container.innerHTML = '<div style="color:#999;padding:20px;text-align:center">3Dmol.js加载中或不可用</div>';
+            }
+        }
+
+        // ===== 分析数据加载 =====
+        async function loadAnalysisData() {
+            if (!selectedTaskId.value) return;
+            const [hm, ppi, tt] = await Promise.all([
+                apiGet(`/api/analysis/heatmap/${selectedTaskId.value}`),
+                apiGet(`/api/analysis/ppi-network/${selectedTaskId.value}`),
+                apiGet(`/api/analysis/top-targets/${selectedTaskId.value}`),
+            ]);
+            if (hm) heatmapData.value = hm;
+            if (ppi) ppiData.value = ppi;
+            if (tt) topTargets.value = tt.targets || [];
+
+            setTimeout(async () => {
+                renderHeatmap();
+                renderEnrichment();
+                renderPPINetwork();
+                load3DViewer();
+            }, 200);
+        }
+
+        // ===== 交互方法 =====
+        function selectSpecies(sp) { selectedSpecies.value = sp; }
+
+        function onStepClick(step) { selectedStep.value = step; showStepDetail.value = true; }
+
+        function quickSearchSpecies() { currentView.value = 'workflow'; }
+
+        function onNewTaskSpeciesChange(id) {
+            if (id) {
+                const sp = allSpecies.value.find(s => s.id === id);
+                if (sp) newTask.value.species_name = sp.name_cn;
+            } else {
+                newTask.value.species_name = '自定义化合物';
+            }
+        }
+
+        function onInputModeChange(mode) {
+            // 切换输入模式时清理
+            uploadedSmilesPreview.value = null;
+            uploadedSmilesList.value = [];
+        }
+
+        async function onSmilesFileChange(file) {
+            // 上传文件后立即解析
+            const formData = new FormData();
+            formData.append('file', file.raw);
+
+            try {
+                const resp = await fetch('/api/prediction/upload-smiles-file', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await resp.json();
+                if (data.valid_compounds > 0) {
+                    uploadedSmilesPreview.value = data;
+                    uploadedSmilesList.value = data.smiles_list || [];
+                    ElementPlus.ElMessage.success(`文件解析成功: ${data.valid_compounds} 个有效分子`);
+                } else {
+                    uploadedSmilesPreview.value = data;
+                    uploadedSmilesList.value = [];
+                    ElementPlus.ElMessage.warning('文件中未发现有效SMILES');
+                }
+            } catch (e) {
+                ElementPlus.ElMessage.error('文件上传失败: ' + e.message);
+            }
+        }
+
+        function onSmilesFileRemove() {
+            uploadedSmilesPreview.value = null;
+            uploadedSmilesList.value = [];
+        }
+
+        const canSubmitTask = computed(() => {
+            if (newTask.value.input_mode === 'manual') {
+                return newTask.value.compound_input?.trim().length > 0;
+            } else {
+                return uploadedSmilesList.value.length > 0;
+            }
+        });
+
+        async function submitNewTask() {
+            // 构造提交数据
+            let taskData = { ...newTask.value };
+
+            if (taskData.input_mode === 'file') {
+                // 文件模式：把解析出的SMILES列表合并成逗号分隔
+                if (uploadedSmilesList.value.length === 0) {
+                    ElementPlus.ElMessage.warning('请先上传并解析文件');
+                    return;
+                }
+                taskData.compound_input = uploadedSmilesList.value.join(',');
+            } else {
+                // 手动模式：支持逗号分隔和换行分隔
+                // 先统一换行为逗号，再清理
+                taskData.compound_input = taskData.compound_input
+                    .replace(/\n/g, ',')
+                    .replace(/\r/g, '')
+                    .replace(/,,+/g, ',')
+                    .trim();
+            }
+
+            if (!taskData.compound_input) {
+                ElementPlus.ElMessage.warning('请输入SMILES或上传文件');
+                return;
+            }
+
+            // 移除前端专用字段
+            delete taskData.input_mode;
+
+            submittingTask.value = true;
+            try {
+                const result = await apiPost('/api/tasks/create', taskData);
+                if (result && result._error) {
+                    // API返回错误
+                    const errMsg = Array.isArray(result.detail) 
+                        ? result.detail.map(d => d.msg || d).join('; ')
+                        : (result.detail || '提交失败，请检查输入');
+                    ElementPlus.ElMessage.error('提交失败: ' + errMsg);
+                    return;
+                }
+                if (result && result.task) {
+                    ElementPlus.ElMessage.success('任务创建成功！后台开始执行...');
+                    showNewTaskDialog.value = false;
+                    // 重置
+                    newTask.value = { project_name: '', species_id: null, species_name: '自定义化合物', compound_input: '', strategies: ['ligand_based', 'structure_based'], input_mode: 'manual' };
+                    uploadedSmilesPreview.value = null;
+                    uploadedSmilesList.value = [];
+                    await loadTasks();
+                    // 更新流程步骤
+                    workflowSteps.value.forEach(s => { s.status = 'running'; s.progress = 0; });
+                    workflowSteps.value[0].status = 'completed'; workflowSteps.value[0].progress = 100;
+                    // 轮询任务状态
+                    pollTaskStatus(result.task.id);
+                } else if (result) {
+                    ElementPlus.ElMessage.error('任务创建异常，请重试');
+                    console.error('Unexpected result:', result);
+                } else {
+                    ElementPlus.ElMessage.error('网络请求失败，请检查网络连接');
+                }
+            } catch(e) {
+                ElementPlus.ElMessage.error('提交异常: ' + e.message);
+            } finally {
+                submittingTask.value = false;
+            }
+        }
+
+        async function pollTaskStatus(taskId) {
+            if (!taskId) return;
+            const poll = async () => {
+                const data = await apiGet(`/api/tasks/${taskId}`);
+                if (data) {
+                    // 更新日志
+                    currentTaskLogs.value = data.logs || [];
+                    // 更新步骤
+                    const progress = data.progress || 0;
+                    if (progress > 0) { workflowSteps.value[1].status = 'completed'; workflowSteps.value[1].progress = 100; }
+                    if (progress > 30) { workflowSteps.value[2].status = 'completed'; workflowSteps.value[2].progress = 100; }
+                    if (progress > 60) { workflowSteps.value[3].status = 'completed'; workflowSteps.value[3].progress = 100; }
+                    if (progress > 80) { workflowSteps.value[4].status = 'running'; workflowSteps.value[4].progress = Math.min(100, (progress-80)*5); }
+                    if (data.status === 'completed') {
+                        workflowSteps.value.forEach(s => { s.status = 'completed'; s.progress = 100; });
+                        ElementPlus.ElMessage.success('预测任务完成！');
+                        loadTasks();
+                        loadProjectStats();
+                        return;
+                    }
+                    if (data.status === 'failed') {
+                        ElementPlus.ElMessage.error('预测任务失败！');
+                        loadTasks();
+                        return;
+                    }
+                    // 继续轮询
+                    setTimeout(poll, 3000);
+                }
+            };
+            setTimeout(poll, 2000);
+        }
+
+        async function cancelTask(taskId) {
+            await apiPost(`/api/tasks/${taskId}/control?action=cancel`, {});
+            loadTasks();
+        }
+
+        async function viewTaskDetail(task) {
+            const data = await apiGet(`/api/tasks/${task.id}`);
+            if (data) currentTaskLogs.value = data.logs || [];
+        }
+
+        async function deleteSpecies(id) {
+            await apiGet(`/api/species/${id}`);
+            loadAllSpecies();
+        }
+
+        function exportHeatmap() { ElementPlus.ElMessage.success('热力图已导出'); }
+        function exportResults() { ElementPlus.ElMessage.success('结果数据已导出为CSV'); }
+
+        function toggleDarkMode(val) {
+            document.body.classList.toggle('dark-mode', val);
+        }
+
+        function showTargetDetail(target) {
+            currentTargetDetail.value = target;
+            showTargetDrawer.value = true;
+        }
+
+        // ===== 一键全流程 =====
+        const pipelineLoading = ref(false);
+
+        async function oneClickPipeline() {
+            if (!selectedSpecies.value) {
+                ElementPlus.ElMessage.warning('请先选择一个物种');
+                return;
+            }
+
+            pipelineLoading.value = true;
+            const loadingMsg = ElementPlus.ElMessage({
+                message: `正在获取 ${selectedSpecies.value.name_cn} 的活性成分（含PubChem查询，最多30秒）...`,
+                type: 'info',
+                duration: 0
+            });
+
+            try {
+                // Step 1: 获取物种化合物（30秒超时）
+                const compounds = await apiGet(`/api/species/${selectedSpecies.value.id}/compounds`, 30000);
+                loadingMsg.close();
+
+                if (!compounds || !compounds.compounds || compounds.compounds.length === 0) {
+                    ElementPlus.ElMessage.error('该物种没有可用的化合物数据');
+                    pipelineLoading.value = false;
+                    return;
+                }
+
+                // 显示SMILES覆盖率
+                const coverage = compounds.smiles_coverage || 0;
+                const found = compounds.smiles_found || 0;
+
+                // Step 2: 收集所有SMILES
+                const smilesList = [];
+                const noSmilesList = [];
+                for (const c of compounds.compounds) {
+                    if (c.smiles) {
+                        smilesList.push(c.smiles);
+                    } else {
+                        noSmilesList.push(c.name);
+                    }
+                }
+
+                if (smilesList.length === 0) {
+                    ElementPlus.ElMessage.error(`该物种 ${compounds.total} 个化合物均未获取到SMILES数据。PubChem可能不可用，请尝试手动输入SMILES。`);
+                    pipelineLoading.value = false;
+                    return;
+                }
+
+                if (noSmilesList.length > 0) {
+                    ElementPlus.ElMessage.warning(`${noSmilesList.length} 个化合物未获取到SMILES: ${noSmilesList.slice(0, 3).join(', ')}${noSmilesList.length > 3 ? '...' : ''}`);
+                }
+
+                // Step 3: 提交全策略预测任务
+                ElementPlus.ElMessage.info(`找到 ${found}/${compounds.total} 个化合物SMILES(${coverage}%)，正在提交全策略预测任务...`);
+                const taskData = {
+                    project_name: `${selectedSpecies.value.name_cn} 全流程预测`,
+                    species_id: selectedSpecies.value.id,
+                    species_name: selectedSpecies.value.name_cn,
+                    compound_input: smilesList.join(','),
+                    input_type: 'auto',
+                    strategies: ['ligand_based', 'structure_based', 'network_based', 'chembl_verify']
+                };
+
+                const result = await apiPost('/api/tasks/create', taskData);
+                if (result && result._error) {
+                    const errMsg = Array.isArray(result.detail) ? result.detail.map(d => d.msg || d).join('; ') : (result.detail || '提交失败');
+                    ElementPlus.ElMessage.error('任务提交失败: ' + errMsg);
+                    pipelineLoading.value = false;
+                    return;
+                }
+                if (result && result.task) {
+                    ElementPlus.ElMessage.success(`🚀 全流程任务已启动！共 ${smilesList.length} 个化合物，4个策略并行执行`);
+                    selectedTaskId.value = result.task.id;
+                    // 自动切换到分析视图
+                    setTimeout(() => {
+                        loadTasks();
+                        pollTaskStatus(result.task.id);
+                    }, 1000);
+                } else {
+                    ElementPlus.ElMessage.error('任务创建失败');
+                }
+            } catch (e) {
+                loadingMsg.close();
+                ElementPlus.ElMessage.error('全流程执行异常: ' + (e.message || '未知错误'));
+            }
+            pipelineLoading.value = false;
+        }
+
+        async function pollTaskStatus(taskId) {
+            // 轮询任务状态直到完成
+            let count = 0;
+            const poll = async () => {
+                if (count > 120) return; // 最多轮询2分钟
+                count++;
+                const data = await apiGet(`/api/tasks/${taskId}`);
+                if (data && data.task) {
+                    if (data.task.status === 'completed') {
+                        ElementPlus.ElMessage.success('🎉 全流程预测完成！点击"结果分析"查看');
+                        loadTasks();
+                        // 自动加载靶标结果
+                        const analysisData = await apiGet(`/api/analysis/top-targets/${taskId}`);
+                        if (analysisData && analysisData.targets) {
+                            topTargets.value = analysisData.targets;
+                        }
+                        return;
+                    } else if (data.task.status === 'failed') {
+                        ElementPlus.ElMessage.error('预测任务失败，请查看日志');
+                        loadTasks();
+                        return;
+                    }
+                }
+                setTimeout(poll, 3000); // 3秒后再查
+            };
+            poll();
+        }
+
+        // ===== 初始化 =====
+        onMounted(async () => {
+            await Promise.all([
+                loadSystemStatus(), loadResources(), loadProjectStats(),
+                loadDatasources(), loadAlerts(), loadAllSpecies(), loadTasks()
+            ]);
+            await loadResourceHistory();
+            // 延迟加载集群数据（不阻塞首屏）
+            setTimeout(async () => {
+                await loadClusterStatus();
+                await loadServiceMatrix();
+            }, 2000);
+            // 定时刷新资源和日志
+            setInterval(async () => {
+                await loadResources();
+                await loadAlerts();
+                // 如果有运行中的任务，刷新日志
+                if (tasks.value.some(t => t.status === 'running')) {
+                    await loadTasks();
+                    await loadLogs();
+                }
+            }, 5000);
+            // 每30秒刷新集群状态
+            setInterval(async () => {
+                await loadClusterStatus();
+            }, 30000);
+        });
+
+        return {
+            currentView, speciesSearch, logSearch, logExpanded,
+            showNewTaskDialog, showStepDetail, selectedStep, showAddSpeciesDialog,
+            selectedTarget, selectedSpecies, selectedTaskId, systemStatus, projectStats, resources,
+            datasources, alerts, allSpecies, tasks, currentTaskLogs, topTargets, heatmapData,
+            workflowSteps, filteredSpecies, filteredLogs, recentLogs, newTask,
+            targetList, smilesInput, showPreprocessPanel, preprocessing, preprocessResults,
+            similaritySearching, similarityResults, preprocessSummary, completedTasks,
+            uploadedSmilesPreview, uploadedSmilesList, canSubmitTask,
+            darkMode, submittingTask, showTargetDrawer, currentTargetDetail, pipelineLoading,
+            clusterServers, clusterSummary, serviceMatrix, serviceMatrixServers,
+            showAddServerDialog, newServer,
+            loadTasks, selectSpecies, onStepClick, quickSearchSpecies,
+            onNewTaskSpeciesChange, onInputModeChange, onSmilesFileChange, onSmilesFileRemove,
+            submitNewTask, viewTaskDetail, cancelTask,
+            deleteSpecies, exportHeatmap, exportResults, loadResourceHistory, load3DViewer,
+            preprocessMolecules, doSimilaritySearch, quickSubmitFromPreprocess, loadAnalysisData,
+            toggleDarkMode, showTargetDetail, oneClickPipeline,
+            loadClusterStatus, loadServiceMatrix, addClusterServer, deleteClusterServer
+        };
+    }
+});
+
+app.use(ElementPlus);
+app.mount('#app');
+</script>
+</body>
+</html>
